@@ -799,16 +799,32 @@ test("emptying the prompt in NORMAL mode keeps the mode and gi's position", () =
   expect(editor.getText()).toBe("x");
 });
 
-test("hands Esc and Enter in NORMAL mode to Pi", () => {
+test("Esc never interrupts; Ctrl+\\ interrupts Pi from any mode", () => {
   const { editor, type } = setup();
-  let interrupted = false;
-  editor.onEscape = () => {
-    interrupted = true;
-  };
+  let interrupts = 0;
+  editor.onEscape = () => interrupts++;
   editor.onSubmit = () => {};
+  // Esc leaves INSERT, and another Esc in NORMAL neither interrupts nor edits.
   type("a", "\x1b", "\x1b");
-  expect(interrupted).toBe(true);
-  type("\r", "x");
+  expect([interrupts, editor.getText(), status(editor)?.mode]).toEqual([
+    0,
+    "a",
+    "normal",
+  ]);
+  // Ctrl+\ interrupts in NORMAL and INSERT, and its release does nothing.
+  type("\x1c");
+  expect([interrupts, editor.getText(), status(editor)?.mode]).toEqual([
+    1,
+    "a",
+    "normal",
+  ]);
+  type("i", "b", "\x1c", "\x1b[92;5:3u");
+  expect([interrupts, editor.getText(), status(editor)?.mode]).toEqual([
+    2,
+    "ba",
+    "insert",
+  ]);
+  type("\x1b", "\r", "x");
   expect(editor.getText()).toBe("x");
 });
 
@@ -1254,14 +1270,16 @@ test("H does nothing when an editor rearranges Pi's rows", () => {
 /** A fullscreen TUI whose transcript shows `height` rows, recording scrolls. */
 function fullscreen(height?: number) {
   const scrolls: number[] = [];
+  const bottoms: number[] = [];
   const screen = {
     ...tui,
     mode: "fullscreen",
     scrollBy: (lines: number) => scrolls.push(lines),
+    scrollToBottom: () => bottoms.push(0),
     getPrimaryScrollView:
       height === undefined ? undefined : () => ({ viewportHeight: height }),
   };
-  return { screen, scrolls };
+  return { screen, scrolls, bottoms };
 }
 
 test("Ctrl-D, Ctrl-U, Ctrl-F, and Ctrl-B scroll the transcript in NORMAL and Visual mode", () => {
@@ -1295,6 +1313,56 @@ test("Ctrl-D, Ctrl-U, Ctrl-F, and Ctrl-B scroll the transcript in NORMAL and Vis
   type("\x04");
   expect(exits).toBe(1);
   expect(notes).toEqual([]);
+});
+
+test("u, d, j, k, and Space scroll an empty prompt instead of editing", () => {
+  const { screen, scrolls } = fullscreen(20);
+  const { editor, type } = setup("bottom-right", CustomEditor, screen);
+  type("\x1b", "u", "d", "j", "k", " ");
+  expect(scrolls).toEqual([-10, 10, 1, -1, 16]);
+  expect(editor.getText()).toBe("");
+  // With text in the prompt, they keep their Vim meanings.
+  type("i", ..."foo bar", "\x1b", "0", "d", "w");
+  expect(editor.getText()).toBe("bar");
+  type("u");
+  expect(editor.getText()).toBe("foo bar");
+  type("j", "k", " ");
+  expect(editor.getText()).toBe("foo bar");
+  expect(scrolls).toEqual([-10, 10, 1, -1, 16]);
+});
+
+test("G jumps to the latest message on an empty prompt and updates Pi's hint", () => {
+  const { screen, bottoms } = fullscreen(20);
+  // Like Pi's TUI reference, which wraps function properties on read.
+  let indicator = () => " ↓ Jump to latest message · Ctrl+End ";
+  Object.defineProperty(screen, "scrollToEndIndicator", {
+    get() {
+      const value = indicator;
+      return () => value();
+    },
+    set(value: () => string) {
+      indicator = value;
+    },
+  });
+  const hint = () =>
+    (
+      screen as unknown as { scrollToEndIndicator(): string }
+    ).scrollToEndIndicator();
+  const { editor, type } = setup("bottom-right", CustomEditor, screen);
+  editor.render(40);
+  const wrapped = indicator;
+  editor.render(40);
+  expect(indicator).toBe(wrapped);
+  expect(hint()).toContain("Shift+G");
+  expect(hint()).not.toContain("Ctrl+End");
+  type("\x1b", "G");
+  expect(bottoms).toHaveLength(1);
+  expect(editor.getText()).toBe("");
+  // With text in the prompt, G keeps its Vim meaning.
+  editor.setText("a\nb");
+  type("g", "g", "G");
+  expect(bottoms).toHaveLength(1);
+  expect(editor.getCursor()).toEqual({ line: 1, col: 0 });
 });
 
 test("scroll keys never edit when Pi can't scroll the transcript", () => {

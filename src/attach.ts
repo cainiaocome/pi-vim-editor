@@ -301,7 +301,10 @@ export function attach(
       if (effect.kind === "message") shared.notify(effect.text, "info");
       if (effect.kind === "fold") fold(effect.action, effect.all);
       if (effect.kind === "scroll") {
-        const scrolled = port.scroll(effect.direction, effect.unit);
+        const scrolled =
+          "to" in effect
+            ? port.scrollToBottom()
+            : port.scroll(effect.direction, effect.unit);
         if (scrolled === "regular")
           shared.notify(
             "Scrolling the transcript needs fullscreen mode.",
@@ -634,13 +637,28 @@ export function attach(
     }
   };
 
+  // Ctrl+\ interrupts Pi's work in any mode, without changing Vim state.
+  const interrupt = () => {
+    const onEscape = (editor as { onEscape?: () => void }).onEscape;
+    if (onEscape) return onEscape();
+    const handlers = (
+      editor as {
+        actionHandlers?: Map<string, () => void>;
+      }
+    ).actionHandlers;
+    const handler = handlers?.get("app.interrupt");
+    if (handler) return handler();
+    passthrough("\x1b");
+  };
+
   // Whether Vim or the editor gets the key `data` in the current state,
   // without acting on it. `handle` gives the editor what this routes there,
   // so it's the one place that decides which keys Vim takes.
   const route = (data: string): "vim" | "editor" => {
-    // An open or just-cancelled search owns every key, and Esc is always
-    // Vim's, even when it reaches Pi as an interrupt.
-    if (state.query || cancelledQuery || isEscape(data)) return "vim";
+    // An open or just-cancelled search owns every key, and Esc and Ctrl+\
+    // never reach the editor.
+    if (state.query || cancelledQuery || isEscape(data) || isInterrupt(data))
+      return "vim";
     if (state.mode === "insert") return "editor";
     const text = printable(data) !== undefined;
     if (state.mode === "replace")
@@ -753,6 +771,10 @@ export function attach(
       if (state.mode === "insert" && open) open.at = port.read();
       return;
     }
+    if (isInterrupt(data)) {
+      interrupt();
+      return settle();
+    }
     if (route(data) === "editor") return give(data, buf);
     // Even after a render cancelled the query, its next Enter/Esc/text must
     // not submit, interrupt, or turn into an unrelated Normal command.
@@ -789,8 +811,7 @@ export function attach(
       // A click just before Esc still ends the INSERT change there.
       if (state.mode === "insert") rebase(buf);
       const result = esc(state, buf);
-      if (result.passthrough) passthrough("\x1b");
-      else if (!(typing() && close())) run(result.effects);
+      if (!(typing() && close())) run(result.effects);
       state = result.state;
       return settle();
     }
@@ -846,6 +867,7 @@ export function attach(
   let borders: { top?: Border; bottom?: Border } = {};
   target.render = (width: number) => {
     current();
+    port.labelScrollToBottom();
     borders = {};
     const lines = render(width);
     renderCursor?.(state.mode, lines);
@@ -915,6 +937,11 @@ function native(
 
 function isEscape(data: string): boolean {
   return matchesKey(data, "escape") || matchesKey(data, "ctrl+[");
+}
+
+/** Ctrl+\, which interrupts Pi in any mode. */
+function isInterrupt(data: string): boolean {
+  return matchesKey(data, "ctrl+\\");
 }
 
 /** Printable text in `data`, or undefined for control and modified keys. */

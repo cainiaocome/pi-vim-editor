@@ -105,8 +105,10 @@ export type Effect =
   /** Put the system clipboard (`"+p`); the host reads it and calls `putText`. */
   /** `quiet` puts our last copy without a warning if reading fails. */
   | { kind: "clipboard"; before: boolean; count: number; quiet?: boolean }
-  /** Scroll Pi's transcript by half a page or a page; not a motion. */
-  | { kind: "scroll"; direction: 1 | -1; unit: "half" | "page" }
+  /** Scroll Pi's transcript by a line, half a page, or a page; not a motion. */
+  | { kind: "scroll"; direction: 1 | -1; unit: "line" | "half" | "page" }
+  /** Scroll Pi's transcript to the latest message; not a motion. */
+  | { kind: "scroll"; to: "bottom" }
   /**
    * Open, close, or toggle the folds in Pi's transcript: the common one, or
    * `all` of them. Not a change.
@@ -130,14 +132,23 @@ export const CTRL_D = "\x04";
 export const CTRL_U = "\x15";
 export const CTRL_F = "\x06";
 export const CTRL_B = "\x02";
-const SCROLLS: Record<
-  string,
-  { direction: 1 | -1; unit: "half" | "page" } | undefined
-> = {
+type Scroll =
+  | { direction: 1 | -1; unit: "line" | "half" | "page" }
+  | { to: "bottom" };
+const SCROLLS: Record<string, Scroll | undefined> = {
   [CTRL_D]: { direction: 1, unit: "half" },
   [CTRL_U]: { direction: -1, unit: "half" },
   [CTRL_F]: { direction: 1, unit: "page" },
   [CTRL_B]: { direction: -1, unit: "page" },
+};
+/** NORMAL keys that scroll an empty prompt. */
+const EMPTY_SCROLLS: Record<string, Scroll | undefined> = {
+  u: { direction: -1, unit: "half" },
+  d: { direction: 1, unit: "half" },
+  j: { direction: 1, unit: "line" },
+  k: { direction: -1, unit: "line" },
+  " ": { direction: 1, unit: "page" },
+  G: { to: "bottom" },
 };
 /** `z` commands, which fold Pi's transcript, by their second key. */
 const FOLDS: Record<string, Effect | undefined> = {
@@ -464,21 +475,15 @@ export function selection(state: State, buf: Buffer): Range | undefined {
   return { from, to: end, linewise: false };
 }
 
-/** Handle Esc. `passthrough` means Pi should see the Esc (interrupt). */
-export function esc(
-  state: State,
-  buf: Buffer,
-): Result & { passthrough: boolean } {
-  if (state.query)
-    return { ...searchInput(state, "cancel", buf), passthrough: false };
-  if (state.keys.length)
-    return { state: { ...state, keys: [] }, effects: [], passthrough: false };
-  if (state.mode === "normal") return { state, effects: [], passthrough: true };
+/** Handle Esc. */
+export function esc(state: State, buf: Buffer): Result {
+  if (state.query) return searchInput(state, "cancel", buf);
+  if (state.keys.length) return { state: { ...state, keys: [] }, effects: [] };
+  if (state.mode === "normal") return { state, effects: [] };
   if (isVisual(state.mode))
     return {
       state: unselect(state, buf.cursor),
       effects: [],
-      passthrough: false,
     };
   const { cursor } = buf;
   const spans = clusters(buf.lines[cursor.line], buf.pastes);
@@ -488,7 +493,6 @@ export function esc(
   return {
     state: { ...state, mode: "normal", keys: [], resume: cursor },
     effects: [{ kind: "move", to: { line: cursor.line, col } }],
-    passthrough: false,
   };
 }
 
@@ -503,7 +507,13 @@ export function press(
   if (state.query) return searchInput(state, { text: key }, buf);
   // Scrolling isn't a motion or an argument: it cancels anything pending,
   // including a count, without scrolling, and keeps the mode and selection.
-  const scroll = SCROLLS[key];
+  // On an empty prompt, `u` and `d` scroll by half a page, `j` and `k` by a
+  // line, Space by a page, and `G` to the latest message, instead of their
+  // usual Vim behavior.
+  const scroll =
+    state.mode === "normal" && buf.lines.join("") === ""
+      ? (EMPTY_SCROLLS[key] ?? SCROLLS[key])
+      : SCROLLS[key];
   if (scroll)
     return {
       state: { ...state, keys: [] },

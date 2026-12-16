@@ -32,9 +32,9 @@ pi install npm:pi-vim-editor
 
 The prompt starts in INSERT mode. Press `Esc` for NORMAL mode, where the
 common Vim motions, operators, and text objects edit the prompt, and `v`, `V`,
-or `Ctrl-V` start Visual mode. Press `Esc` again in NORMAL mode to interrupt
-the agent, as usual. By default, the current mode shows in a corner of the
-editor border.
+or `Ctrl-V` start Visual mode. Press `Ctrl-\` in any mode to interrupt the
+agent; `Esc` never interrupts. By default, the current mode shows in a corner
+of the editor border.
 
 Usually, load pi-vim-editor after extensions that customize the editor. For
 framing extensions, order also affects Visual highlighting and `H`/`M`/`L`:
@@ -50,15 +50,17 @@ doesn't use, such as Enter, Tab, arrows, and Ctrl or Alt shortcuts, keep
 doing what they do in Pi. The exceptions in NORMAL mode are `Ctrl-V`, which
 starts Visual block mode instead of pasting an image, `Ctrl-R`, which redoes,
 `Ctrl-D`, `Ctrl-U`, `Ctrl-F`, and `Ctrl-B`, which scroll the transcript
-instead of editing, and `Ctrl-]`. While a search query is open, its keys stay
-with search instead of Pi (see **Literal prompt search**).
+instead of editing, on an empty prompt `u`, `d`, `j`, `k`, and Space too,
+and `Ctrl-]`. While a search query is open, its keys stay with search instead
+of Pi (see **Literal prompt search**).
 
 **Modes and Esc**
 
 | Key | Action |
 | --- | --- |
 | `Esc` / `Ctrl-[` | INSERT or REPLACE → NORMAL; closes autocomplete first if it's open |
-| `Esc` in NORMAL | Cancels a pending command, otherwise interrupts the agent as usual |
+| `Esc` in NORMAL | Cancels a pending command; otherwise does nothing |
+| `Ctrl-\` | Interrupts the agent (or running bash) in any mode, without changing the prompt or mode |
 | `i` `a` / `I` `A` | INSERT before / after the cursor, at the first non-blank / line end |
 | `gi` | INSERT where you last stopped typing |
 | `o` / `O` | Open a line below / above |
@@ -72,7 +74,7 @@ After you submit a prompt, the editor is back in INSERT mode.
 
 | Key | Motion |
 | --- | --- |
-| `h` `j` `k` `l` | Left, down, up, right |
+| `h` `j` `k` `l` | Left, down, up, right; on an empty prompt, `j` / `k` scroll the transcript down / up one line |
 | `w` `b` `e` / `W` `B` `E` | Word / WORD start, back, end |
 | `ge` / `gE` | Back to the end of the previous word / WORD |
 | `0` `^` `$` | Line start, first non-blank, last character |
@@ -101,6 +103,15 @@ and any selection stay as they are.
 | --- | --- |
 | `Ctrl-D` / `Ctrl-U` | Scroll down / up half a page |
 | `Ctrl-F` / `Ctrl-B` | Scroll down / up a page, like PageDown / PageUp |
+| `j` / `k` (empty prompt) | Scroll down / up one line |
+| `Space` (empty prompt) | Scroll down one page |
+| `G` (empty prompt) | Jump to the latest message |
+
+On an empty prompt, `u` and `d` in NORMAL mode scroll up and down half a page,
+`j` and `k` scroll by one line, Space scrolls down a page, and `G` jumps to
+the latest message. With text in the prompt, they keep their Vim meanings: `u`
+undoes, `d` starts a delete, `j` / `k` move by a line, and `G` goes to the last
+line. Pi's jump-to-latest hint shows `Shift+G` instead of `Ctrl+End`.
 
 Scrolling needs Pi's fullscreen mode, the default. In regular mode, the
 terminal owns the scrollback, so these keys only show a notice. They never
@@ -214,7 +225,7 @@ comment, or filetype parsing.
 | `J` | Join with the next line |
 | `>>` / `<<` | Indent / outdent by two spaces |
 | `p` / `P` | Put after / before the cursor |
-| `u` | Undo a whole change, such as `ciwfoo<Esc>` |
+| `u` | Undo a whole change, such as `ciwfoo<Esc>`; on an empty prompt, scroll up half a page |
 | `Ctrl-R` | Redo what `u` undid |
 | `.` / `{n}.` | Repeat the last change, including Visual changes and typed text |
 

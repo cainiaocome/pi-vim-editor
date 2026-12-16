@@ -159,7 +159,7 @@ type Effect =
   | { kind: "refuse" };                 // operator touched a paste marker
 
 press(state, key, buffer, register): { state; effects: Effect[] }
-esc(state, buffer): { state; effects: Effect[]; passthrough: boolean }
+esc(state, buffer): { state; effects: Effect[] }
 ```
 
 Most behavior becomes table tests of `buffer + keys → buffer + cursor`.
@@ -184,7 +184,9 @@ capability sees it. No host API or additional editor is needed.
 **1. Decode.** Use `pi-tui`'s exported `matchesKey` and
 `decodePrintableKey`, so Kitty CSI-u and `modifyOtherKeys` printable keys,
 shifted letters, and `Ctrl-[` are recognized the way Pi's editor recognizes
-them. Esc means `escape` **or** `ctrl+[` in any encoding.
+them. Esc means `escape` **or** `ctrl+[` in any encoding. `Ctrl+\` calls
+the editor's `onEscape` (or its `app.interrupt` action) without changing Vim
+state, unless the input is part of a paste.
 
 **INSERT**
 
@@ -199,7 +201,7 @@ them. Esc means `escape` **or** `ctrl+[` in any encoding.
 | Input | Action |
 | --- | --- |
 | Esc with pending command | Cancel. Consume. |
-| Esc, nothing pending | Pass `"\x1b"` through → `app.interrupt`. |
+| Esc, nothing pending | Consume; `Esc` never interrupts. |
 | Printable key | Engine. Unmapped keys are consumed and cancel pending. |
 | Key bound to `tui.editor.jumpForward`/`jumpBackward` (`Ctrl-]`) | Consume: Pi's jump would swallow the next key outside Vim. |
 | `Ctrl-D`, `Ctrl-U`, `Ctrl-F`, `Ctrl-B` | Engine: scroll the transcript (§6.2), or cancel pending. Consume, unless an open autocomplete list pages with the key. |
@@ -228,9 +230,8 @@ text, and Enter, Tab, and Backspace, have no release events; only Esc,
 Ctrl and Alt combinations, arrows, and function keys do. A release goes
 where its press would go in the current state, which one side-effect-free
 `route()` decides for both: the editor gets it unchanged if the press would
-reach the editor, and Vim drops it otherwise. So Esc releases are always
-dropped (Esc never reaches Pi as typed, and a release would match
-`app.interrupt`), as are releases during an open or just-cancelled search,
+reach the editor, and Vim drops it otherwise. So Esc and `Ctrl+\` releases
+are always dropped, as are releases during an open or just-cancelled search,
 of `Ctrl-]` outside INSERT and REPLACE, and of Vim's Ctrl keys there. The
 key that acknowledges a cancelled search ends it, so the decorator also
 remembers that key (`parseKey`) until the next press and drops its
@@ -373,11 +374,15 @@ viewport keys before the focused editor, in every mode, so INSERT would lose
 The decorator maps the keys to the engine's `CTRL_D` and the like, as it does
 for `Ctrl-R`. The engine checks them first, before any parsing, so they never
 become the argument of `r`, `f`, or `:`: with nothing pending, they emit a
-`scroll` effect; otherwise they only clear the pending keys. Mode, anchor, and
-block columns stay, so Visual mode keeps its selection, and the decorator
-records the editor without clamping the cursor, so even a cursor a click left
-past the last character stays. Only key presses scroll: an editor that sets
-`wantsKeyRelease` also gets releases, which `matchesKey` matches too.
+`scroll` effect; otherwise they only clear the pending keys. On an empty
+prompt, NORMAL `u` and `d` scroll by half a page, `j` and `k` by a line,
+Space by a page, and `G` to the latest message, before this check; with text
+in the prompt they keep their meanings. Mode,
+anchor, and block columns stay, so Visual mode keeps its selection, and the
+decorator records the editor without clamping the cursor, so even a cursor a
+click left past the last character stays. Only key presses scroll: an editor
+that sets `wantsKeyRelease` also gets releases, which `matchesKey` matches
+too.
 
 With autocomplete open, a key bound to `tui.select.pageUp` or `pageDown` goes
 to Pi instead: `CustomEditor` hands those to the list before its app actions.
@@ -395,7 +400,10 @@ whose `viewportHeight` is the transcript's visible height; the terminal's rows
 would include the editor and footer, so pages would skip lines. Without both,
 it returns `unsupported`, too, and the decorator warns once per editor; the
 keys still never reach Pi. Steps are Pi's: `max(1, ⌊h/2⌋)` and
-`max(1, h − 4)`.
+`max(1, h − 4)`. `port.scrollToBottom()` calls Pi's `scrollToBottom()`. On
+each render, `port.labelScrollToBottom()` wraps Pi's `scrollToEndIndicator`
+so the jump-to-latest hint shows `Shift+G` instead of `Ctrl+End`; it's
+idempotent per fullscreen renderer and follows renderer switches.
 
 `scrollBy` asks for a view-only render, which reuses the transcript's
 rendered lines, but any key the editor handles is followed by Pi's full
