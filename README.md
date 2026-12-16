@@ -50,8 +50,9 @@ doesn't use, such as Enter, Tab, arrows, and Ctrl or Alt shortcuts, keep
 doing what they do in Pi. The exceptions in NORMAL mode are `Ctrl-V`, which
 starts Visual block mode instead of pasting an image, `Ctrl-R`, which redoes,
 `Ctrl-D`, `Ctrl-U`, `Ctrl-F`, and `Ctrl-B`, which scroll the transcript
-instead of editing, and `Ctrl-]`. While a search query is open, its keys stay
-with search instead of Pi (see **Literal prompt search**).
+instead of editing, on an empty prompt `u`, `d`, `j`, and `k` too, and
+`Ctrl-]`. While a search query is open, its keys stay with search instead of
+Pi (see **Literal prompt search**).
 
 **Modes and Esc**
 
@@ -72,7 +73,7 @@ After you submit a prompt, the editor is back in INSERT mode.
 
 | Key | Motion |
 | --- | --- |
-| `h` `j` `k` `l` | Left, down, up, right |
+| `h` `j` `k` `l` | Left, down, up, right; on an empty prompt, `j` / `k` scroll the transcript down / up one line |
 | `w` `b` `e` / `W` `B` `E` | Word / WORD start, back, end |
 | `ge` / `gE` | Back to the end of the previous word / WORD |
 | `0` `^` `$` | Line start, first non-blank, last character |
@@ -101,6 +102,11 @@ and any selection stay as they are.
 | --- | --- |
 | `Ctrl-D` / `Ctrl-U` | Scroll down / up half a page |
 | `Ctrl-F` / `Ctrl-B` | Scroll down / up a page, like PageDown / PageUp |
+| `j` / `k` (empty prompt) | Scroll down / up one line |
+
+On an empty prompt, `u` and `d` in NORMAL mode scroll up and down half a page,
+and `j` and `k` scroll by one line. With text in the prompt, they keep their
+Vim meanings: `u` undoes, `d` starts a delete, and `j` / `k` move by a line.
 
 Scrolling needs Pi's fullscreen mode, the default. In regular mode, the
 terminal owns the scrollback, so these keys only show a notice. They never
@@ -214,7 +220,7 @@ comment, or filetype parsing.
 | `J` | Join with the next line |
 | `>>` / `<<` | Indent / outdent by two spaces |
 | `p` / `P` | Put after / before the cursor |
-| `u` | Undo a whole change, such as `ciwfoo<Esc>` |
+| `u` | Undo a whole change, such as `ciwfoo<Esc>`; on an empty prompt, scroll up half a page |
 | `Ctrl-R` | Redo what `u` undid |
 | `.` / `{n}.` | Repeat the last change, including Visual changes and typed text |
 

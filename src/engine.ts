@@ -105,8 +105,8 @@ export type Effect =
   /** Put the system clipboard (`"+p`); the host reads it and calls `putText`. */
   /** `quiet` puts our last copy without a warning if reading fails. */
   | { kind: "clipboard"; before: boolean; count: number; quiet?: boolean }
-  /** Scroll Pi's transcript by half a page or a page; not a motion. */
-  | { kind: "scroll"; direction: 1 | -1; unit: "half" | "page" }
+  /** Scroll Pi's transcript by a line, half a page, or a page; not a motion. */
+  | { kind: "scroll"; direction: 1 | -1; unit: "line" | "half" | "page" }
   /**
    * Open, close, or toggle the folds in Pi's transcript: the common one, or
    * `all` of them. Not a change.
@@ -132,12 +132,19 @@ export const CTRL_F = "\x06";
 export const CTRL_B = "\x02";
 const SCROLLS: Record<
   string,
-  { direction: 1 | -1; unit: "half" | "page" } | undefined
+  { direction: 1 | -1; unit: "line" | "half" | "page" } | undefined
 > = {
   [CTRL_D]: { direction: 1, unit: "half" },
   [CTRL_U]: { direction: -1, unit: "half" },
   [CTRL_F]: { direction: 1, unit: "page" },
   [CTRL_B]: { direction: -1, unit: "page" },
+};
+/** NORMAL keys that scroll an empty prompt. */
+const EMPTY_SCROLLS: typeof SCROLLS = {
+  u: { direction: -1, unit: "half" },
+  d: { direction: 1, unit: "half" },
+  j: { direction: 1, unit: "line" },
+  k: { direction: -1, unit: "line" },
 };
 /** `z` commands, which fold Pi's transcript, by their second key. */
 const FOLDS: Record<string, Effect | undefined> = {
@@ -503,7 +510,12 @@ export function press(
   if (state.query) return searchInput(state, { text: key }, buf);
   // Scrolling isn't a motion or an argument: it cancels anything pending,
   // including a count, without scrolling, and keeps the mode and selection.
-  const scroll = SCROLLS[key];
+  // On an empty prompt, `u` and `d` scroll by half a page, and `j` and `k`
+  // by a line, instead of their usual Vim behavior.
+  const scroll =
+    state.mode === "normal" && buf.lines.join("") === ""
+      ? (EMPTY_SCROLLS[key] ?? SCROLLS[key])
+      : SCROLLS[key];
   if (scroll)
     return {
       state: { ...state, keys: [] },

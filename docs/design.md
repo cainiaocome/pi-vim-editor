@@ -373,11 +373,14 @@ viewport keys before the focused editor, in every mode, so INSERT would lose
 The decorator maps the keys to the engine's `CTRL_D` and the like, as it does
 for `Ctrl-R`. The engine checks them first, before any parsing, so they never
 become the argument of `r`, `f`, or `:`: with nothing pending, they emit a
-`scroll` effect; otherwise they only clear the pending keys. Mode, anchor, and
-block columns stay, so Visual mode keeps its selection, and the decorator
-records the editor without clamping the cursor, so even a cursor a click left
-past the last character stays. Only key presses scroll: an editor that sets
-`wantsKeyRelease` also gets releases, which `matchesKey` matches too.
+`scroll` effect; otherwise they only clear the pending keys. On an empty
+prompt, NORMAL `u` and `d` scroll by half a page, and `j` and `k` by a line,
+before this check; with text in the prompt they keep their meanings. Mode,
+anchor, and block columns stay, so Visual mode keeps its selection, and the
+decorator records the editor without clamping the cursor, so even a cursor a
+click left past the last character stays. Only key presses scroll: an editor
+that sets `wantsKeyRelease` also gets releases, which `matchesKey` matches
+too.
 
 With autocomplete open, a key bound to `tui.select.pageUp` or `pageDown` goes
 to Pi instead: `CustomEditor` hands those to the list before its app actions.

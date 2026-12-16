@@ -44,11 +44,11 @@ export type Port = {
    */
   view?(): View;
   /**
-   * Scroll Pi's fullscreen transcript by half a page or a page, as Pi's own
-   * `tui.altScreen.*` actions do. Checked on every call, since Pi can switch
-   * between fullscreen and regular mode at any time.
+   * Scroll Pi's fullscreen transcript by a line, half a page, or a page, as
+   * Pi's own `tui.altScreen.*` actions do. Checked on every call, since Pi
+   * can switch between fullscreen and regular mode at any time.
    */
-  scroll(direction: 1 | -1, unit: "half" | "page"): Scrolled;
+  scroll(direction: 1 | -1, unit: "line" | "half" | "page"): Scrolled;
 };
 
 /** `regular`: Pi is in regular mode; `unsupported`: the TUI isn't Pi's. */
@@ -277,11 +277,13 @@ export function portFor(editor: object): Port | undefined {
         !Number.isFinite(height)
       )
         return "unsupported";
-      // The same steps as Pi's half-page and page actions.
+      // The same steps as Pi's line, half-page, and page actions.
       const lines =
-        unit === "half"
-          ? Math.max(1, Math.floor(height / 2))
-          : Math.max(1, height - 4);
+        unit === "line"
+          ? 1
+          : unit === "half"
+            ? Math.max(1, Math.floor(height / 2))
+            : Math.max(1, height - 4);
       tui.scrollBy(direction * lines);
       return "scrolled";
     },

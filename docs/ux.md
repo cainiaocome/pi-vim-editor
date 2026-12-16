@@ -40,9 +40,10 @@ Esc Esc from INSERT aborts a running agent.
 Exceptions in NORMAL: `Ctrl-]` (Pi's jump-to-char) does nothing, `Ctrl-V`
 starts Visual block mode instead of Pi's image paste (which still works in
 INSERT mode), `Ctrl-R` redoes, `Ctrl-D`, `Ctrl-U`, `Ctrl-F`, and `Ctrl-B`
-scroll the transcript (see **Scrolling the transcript** below), and a Pi action
-bound to a bare printable key is shadowed by Vim. A pending search owns its
-input instead; see **Literal prompt search** below.
+scroll the transcript (see **Scrolling the transcript** below), on an empty
+prompt `u`, `d`, `j`, and `k` scroll it too, and a Pi action bound to a bare
+printable key is shadowed by Vim. A pending search owns its input instead;
+see **Literal prompt search** below.
 
 Pi's own fold keys, `Ctrl-O` for tool output and `Ctrl-T` for thinking
 blocks, keep working in every mode, except while a `/` or `?` search query
@@ -95,7 +96,7 @@ never restores over one.
 | Key | Motion |
 | --- | --- |
 | `h` `l` | Character left / right, within the line |
-| `j` `k` | Line down / up; no-op at the last / first line; never history |
+| `j` `k` | Line down / up; no-op at the last / first line; never history; on an empty prompt, scroll the transcript by a line |
 | `w` `b` `e` | Next word start / previous word start / word end, across lines |
 | `W` `B` `E` | Same for WORDs (whitespace-delimited) |
 | `ge` `gE` | Back to the end of the previous word / WORD |
@@ -161,12 +162,19 @@ prompt’s start) leaves the previous register unchanged, unlike Vim.
 | --- | --- |
 | `Ctrl-D` / `Ctrl-U` | Scroll Pi's transcript down / up half a page |
 | `Ctrl-F` / `Ctrl-B` | Scroll it down / up a page, like PageDown / PageUp |
+| `j` / `k` (empty prompt) | Scroll it down / up one line |
 
 These keys scroll the conversation, not the prompt: in Pi's fullscreen mode,
 that's what needs scrolling, and the prompt has its own motions. The steps
 are Pi's own: half of the transcript's visible rows, or all but four of them,
 and always at least one row. Scrolling to the end follows new output again, as
 with Pi's keys.
+
+On an empty prompt, NORMAL mode's `u` and `d` scroll up and down half a page,
+like `Ctrl-U` and `Ctrl-D`, and `j` and `k` scroll by one line. With text in
+the prompt, they keep their Vim meanings: `u` undoes, `d` starts a delete, and
+`j` / `k` move by a line. Like the Ctrl scroll keys, they cancel a pending
+count or command without scrolling.
 
 - They work in NORMAL and all Visual modes. The prompt, the cursor, and the
   selection stay as they are, even a cursor a click left past the last
@@ -403,7 +411,7 @@ are ordinary text, not protected syntax.
 | `r{c}` | Replace character |
 | `D` / `C` | Delete / change to end of line |
 | `p` / `P` / `{n}p` | Put after / before, `n` times; linewise text goes below / above the line |
-| `u` | Undo one whole change: `ciwfoo<Esc>` or `ihello world<Esc>` is one step |
+| `u` | Undo one whole change: `ciwfoo<Esc>` or `ihello world<Esc>` is one step; on an empty prompt, scroll up half a page instead |
 | `Ctrl-R` | Redo what `u` undid, with the cursor at the start of the change. Any edit, including typing, a paste, or a submit, forgets what can be redone |
 | `.` / `{n}.` | Repeat the last change; see [Repeat](#6-repeat) |
 
@@ -603,6 +611,9 @@ Deliberate, to keep the scope small:
   was typed after it, overwriting as Replace mode does.
 - **Redo** only redoes what `u` undid, not Pi's own undo (`Ctrl-_`), and
   takes no count.
+- **`u` / `d` / `j` / `k` on an empty prompt** scroll the transcript instead
+  of undoing, starting a delete, or moving by a line (see **Scrolling the
+  transcript**).
 - **`Ctrl-D` / `Ctrl-U` / `Ctrl-F` / `Ctrl-B`** scroll Pi's transcript, not
   the prompt, and leave the cursor where it is. They take no count, so
   there's no `'scroll'` option, and `Ctrl-E` / `Ctrl-Y` stay with Pi.

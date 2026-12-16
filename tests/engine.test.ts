@@ -390,6 +390,16 @@ test.each([
   ["foo |bar", "r<C-d>x", "foo |ar", []],
   ["foo |bar", "vr<C-d>d", "foo |ar", []],
   ["foo |bar", ":<C-u>x", "foo |ar", []],
+  // On an empty prompt, `u` and `d` scroll by half a page, and `j` and `k`
+  // by a line.
+  ["|", "u", "|", ["up half"]],
+  ["|", "d", "|", ["down half"]],
+  ["|", "j", "|", ["down line"]],
+  ["|", "k", "|", ["up line"]],
+  ["foo |bar", "u", "foo |bar", []],
+  ["foo |bar", "d", "foo |bar", []],
+  ["foo |bar", "j", "foo |bar", []],
+  ["foo |bar", "k", "foo |bar", []],
 ])("%j + %j → %j, scrolling %j", (before, keys, after, scrolls) => {
   expect(simulate(before, keys)).toEqual({ text: after, scrolls, folds: [] });
 });
@@ -592,7 +602,6 @@ test.each([
   ["|One.  ", "das", "|"],
   ["One.|  ", "das", "One.|  "],
   ["One.|  ", "d2is", "One.|  "],
-  ["|", "dis", "|"],
   ["|", "cisX<esc>", "|X"],
   ["One.\n|", "casX<esc>", "One.\n|X"],
   ["|  ", "dis", "|"],
@@ -745,7 +754,6 @@ test.each([
   ["|A\n\u00a0\nB", "dip", "|"],
   ["|A\n\u2002\nB", "dip", "|"],
   ["A\n|\n", "dap", "A\n|\n"],
-  ["|", "dap", "|"],
   ["|", "cipX<esc>", "|X"],
   ["A\n|\nB", "cipX<esc>", "A\n|X\nB"],
   ["A\n\n  al|pha\n  beta\n\nB", "cipX<esc>", "A\n\n|X\n\nB"],

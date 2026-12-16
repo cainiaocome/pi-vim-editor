@@ -1297,6 +1297,21 @@ test("Ctrl-D, Ctrl-U, Ctrl-F, and Ctrl-B scroll the transcript in NORMAL and Vis
   expect(notes).toEqual([]);
 });
 
+test("u, d, j, and k scroll an empty prompt instead of editing", () => {
+  const { screen, scrolls } = fullscreen(20);
+  const { editor, type } = setup("bottom-right", CustomEditor, screen);
+  type("\x1b", "u", "d", "j", "k");
+  expect(scrolls).toEqual([-10, 10, 1, -1]);
+  expect(editor.getText()).toBe("");
+  // With text in the prompt, they keep their Vim meanings.
+  type("i", ..."foo bar", "\x1b", "0", "d", "w");
+  expect(editor.getText()).toBe("bar");
+  type("u");
+  expect(editor.getText()).toBe("foo bar");
+  type("j", "k");
+  expect(scrolls).toEqual([-10, 10, 1, -1]);
+});
+
 test("scroll keys never edit when Pi can't scroll the transcript", () => {
   const regular = setup();
   regular.type(..."foo", "\x1b", "\x04", "\x15");
